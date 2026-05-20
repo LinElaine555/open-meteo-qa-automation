@@ -1,0 +1,53 @@
+name: QA Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests (offline-safe)
+        run: |
+          mkdir -p reports
+          pytest tests/test_unit.py -m unit \
+            --html=reports/report_unit.html --self-contained-html
+
+      - name: Run API tests
+        run: |
+          pytest tests/test_api.py -m api \
+            --html=reports/report_api.html --self-contained-html
+
+      - name: Run integration tests
+        run: |
+          pytest tests/test_integration.py -m integration \
+            --html=reports/report_integration.html --self-contained-html
+
+      - name: Upload HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-reports-py${{ matrix.python-version }}
+          path: reports/
